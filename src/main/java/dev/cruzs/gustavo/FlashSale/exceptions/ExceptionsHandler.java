@@ -2,6 +2,7 @@ package dev.cruzs.gustavo.FlashSale.exceptions;
 
 import dev.cruzs.gustavo.FlashSale.exceptions.dtos.ExceptionsResponseDto;
 import dev.cruzs.gustavo.FlashSale.order.exceptions.OrderNotFoundException;
+import dev.cruzs.gustavo.FlashSale.order.exceptions.TicketSoldOut;
 import dev.cruzs.gustavo.FlashSale.payment.exceptions.MercadoPagoException;
 import dev.cruzs.gustavo.FlashSale.ticket.exceptions.TicketNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -88,6 +89,17 @@ public class ExceptionsHandler {
       HttpServletRequest request
   ) {
     var error = new ExceptionsResponseDto(404, e.getMessage(), Instant.now(), request.getRequestURI());
+
+    loggerError(error);
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+  }
+
+  @ExceptionHandler(TicketSoldOut.class)
+  public ResponseEntity<ExceptionsResponseDto> ticketSoldOut(
+      TicketSoldOut e,
+      HttpServletRequest request
+  ) {
+    var error = new ExceptionsResponseDto(409, e.getMessage(), Instant.now(), request.getRequestURI());
 
     loggerError(error);
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);

@@ -2,8 +2,8 @@ package dev.cruzs.gustavo.FlashSale.ticket.enums;
 
 public enum TicketStatusEnum {
   AVAILABLE ("AVAILABLE"),
-  PENDING ("PENDING"),
-  SOLD ("SOLD");
+  SOLD_OUT ("SOLD_OUT"),
+  UNAVAILABLE ("UNAVAILABLE");
 
   private final String value;
   TicketStatusEnum(String value) {

@@ -14,11 +14,11 @@ import java.util.concurrent.TimeUnit;
 public class CacheConfig {
   @Bean
   public CacheManager cacheManager() {
-    CaffeineCacheManager cacheManager = new CaffeineCacheManager("tickets");
+    CaffeineCacheManager cacheManager = new CaffeineCacheManager("allTickets", "tickets", "limitOfSell");
       cacheManager.setCaffeine(
         Caffeine.newBuilder()
           .expireAfterWrite(5, TimeUnit.MINUTES)
-          .maximumSize(100)
+          .maximumSize(10)
     );
     return cacheManager;
   }

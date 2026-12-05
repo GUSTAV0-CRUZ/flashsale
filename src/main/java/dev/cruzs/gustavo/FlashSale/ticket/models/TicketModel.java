@@ -9,7 +9,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -17,19 +16,11 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-@Table(
-    name = "tb_ticket",
-    indexes = {
-      @Index(name = "idx_ticket_status", columnList = "status")
-    }
-)
+@Table(name = "tb_ticket")
 public class TicketModel {
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
-
-  @Version
-  private Integer version;
 
   @Column(nullable = false)
   private String name;
@@ -53,6 +44,9 @@ public class TicketModel {
   @Column(nullable = false)
   private TicketStatusEnum status;
 
+  @Column(nullable = false)
+  private int quantity;
+
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
@@ -61,38 +55,11 @@ public class TicketModel {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
-  public void sell() {
-    if (status != TicketStatusEnum.AVAILABLE) throw new IllegalArgumentException("Status must be AVAILABLE.");
+  public void changeStatus(TicketStatusEnum ticketStatusEnum) {
+    if (ticketStatusEnum == null) throw new IllegalArgumentException("Status cannot be null.");
 
-    status = TicketStatusEnum.PENDING;
-  }
+    if (status == ticketStatusEnum) throw new IllegalArgumentException("Status already updated.");
 
-  public void confirmSale() {
-    if (status != TicketStatusEnum.PENDING) throw new IllegalArgumentException("Status must be PENDING.");
-
-    status = TicketStatusEnum.SOLD;
-  }
-
-  public void cancelSale() {
-    if (status != TicketStatusEnum.PENDING) throw new IllegalArgumentException("Status must be PENDING.");
-
-    status = TicketStatusEnum.AVAILABLE;
-  }
-
-  public void refund() {
-    if (status != TicketStatusEnum.SOLD) throw new IllegalArgumentException("Status must be SOLD.");
-
-    Instant now = Instant.now();
-
-    if (now.compareTo(date) >= 0)
-      throw new IllegalArgumentException("Event date has already passed, or is today.");
-
-    if (now.isAfter(updatedAt.plus(Duration.ofDays(7))))
-      throw new IllegalArgumentException("Deadline 7 day expired.");
-
-    if (createdAt.isAfter(date.minus(Duration.ofHours(48))))
-      throw new IllegalArgumentException("Deadline 48 hours expired.");
-
-    status = TicketStatusEnum.AVAILABLE;
+    status = ticketStatusEnum;
   }
 }

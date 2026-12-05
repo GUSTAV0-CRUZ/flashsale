@@ -3,25 +3,29 @@ package dev.cruzs.gustavo.FlashSale.order.models;
 import dev.cruzs.gustavo.FlashSale.order.enums.OrderStatusEnum;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.validator.constraints.br.CPF;
+import org.springframework.data.domain.Persistable;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 @Entity
-@Data
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
-@Table(name = "tb_order")
-public class OrderModel {
+@Table(
+    name = "tb_order",
+    indexes = {
+        @Index(name = "idx_ticketId_and_status", columnList = "ticket_id, status")
+    }
+)
+public class OrderModel implements Persistable<UUID> {
   @Id
   private UUID id;
 
@@ -46,6 +50,9 @@ public class OrderModel {
   @Column(nullable = false)
   private OrderStatusEnum status;
 
+  @Version
+  private Long version;
+
   @CreationTimestamp
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
@@ -54,36 +61,64 @@ public class OrderModel {
   @Column(nullable = false)
   private Instant updatedAt;
 
-  public static OrderModel create(UUID ticketId, String cpfHolder, String emailHolder, BigDecimal ticketValue) {
-    Instant now = Instant.now();
+  @Transient
+  private boolean isNew = true;
 
+  @Override
+  public boolean isNew() {
+    return isNew;
+  }
+
+  @PostPersist
+  @PostLoad
+  void markNotNew() {
+    this.isNew = false;
+  }
+
+  public static OrderModel create(
+      UUID ticketId, String idempotencyKey, String cpfHolder, String emailHolder, BigDecimal ticketValue
+  ) {
     return new OrderModel(
         UUID.randomUUID(),
         ticketId,
-        generateIdempotencyKey(ticketId, cpfHolder, now),
+        idempotencyKey,
         cpfHolder,
         emailHolder,
         ticketValue,
         OrderStatusEnum.PENDING,
-        now,
-        now
+        null,
+        null,
+        null,
+        true
     );
   }
 
-   private static String generateIdempotencyKey(UUID ticketId, String cpfHolder, Instant instant) {
-    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy'T'HH:mm'Z'").withZone(ZoneOffset.UTC);
-    String date = formatter.format(instant);
+  public void confirm() {
+    if (status != OrderStatusEnum.PENDING) throw new IllegalArgumentException("Status must be PENDING.");
 
-    return ticketId.toString() + "-" + cpfHolder + "-" + date;
+    status = OrderStatusEnum.CONFIRMED;
   }
 
-  public void changeStatus(OrderStatusEnum status) {
-    if (status == null) throw new IllegalArgumentException("Status cannot be null.");
-    if (status == OrderStatusEnum.PENDING)
-      throw new IllegalArgumentException("Status cannot be PENDING.");
-    if (this.status != OrderStatusEnum.PENDING)
-      throw new IllegalArgumentException("Status is already different from PENDING.");
+  public void cancel() {
+    if (status != OrderStatusEnum.PENDING) throw new IllegalArgumentException("Status must be PENDING.");
 
-    this.status = status;
+    status = OrderStatusEnum.CANCELLED;
+  }
+
+  public void refund(Instant dataOfEvent) {
+    if (status != OrderStatusEnum.CONFIRMED) throw new IllegalArgumentException("Status must be CONFIRMED.");
+
+    Instant now = Instant.now();
+
+    if (now.compareTo(dataOfEvent) >= 0)
+      throw new IllegalArgumentException("Event dataOfEvent has already passed, or is today.");
+
+    if (now.isAfter(updatedAt.plus(Duration.ofDays(7))))
+      throw new IllegalArgumentException("Deadline 7 day expired.");
+
+    if (createdAt.isAfter(dataOfEvent.minus(Duration.ofHours(48))))
+      throw new IllegalArgumentException("Deadline 48 hours expired.");
+
+    status = OrderStatusEnum.REFUND;
   }
 }

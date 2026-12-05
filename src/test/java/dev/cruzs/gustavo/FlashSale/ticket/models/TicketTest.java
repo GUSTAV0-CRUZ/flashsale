@@ -25,131 +25,40 @@ class TicketTest {
     String type = "Ticket Type of test";
     BigDecimal price = BigDecimal.valueOf(50);
     TicketStatusEnum status = TicketStatusEnum.AVAILABLE;
+    int quantity = 100;
     Instant instant = Instant.now();
 
-    ticketModel = new TicketModel(id, 1, name, date, location, sector, type, price, status, instant, instant);
+    ticketModel = new TicketModel(id, name, date, location, sector, type, price, status, quantity, instant, instant);
   }
 
-  @DisplayName("sellSuccess - Should return ticket with status=PENDING")
+  @DisplayName("changeStatusSuccess - Should changed ticket per status=SOLD_OUT")
   @Test
-  void sellSuccess() {
-    ticketModel.sell();
+  void changeStatusSuccess() {
+    ticketModel.changeStatus(TicketStatusEnum.SOLD_OUT);
 
-    assertEquals(TicketStatusEnum.PENDING, ticketModel.getStatus());
+    assertEquals(TicketStatusEnum.SOLD_OUT, ticketModel.getStatus());
   }
 
-  @DisplayName("sellError - Should return error: Status must be AVAILABLE.")
+  @DisplayName("changeStatusErrorCase1 - Should return error: Status cannot be null.")
   @Test
-  void sellError() {
-    ticketModel.setStatus(TicketStatusEnum.PENDING);
+  void changeStatusErrorCase1() {
     IllegalArgumentException result = assertThrows(
         IllegalArgumentException.class,
-        () -> ticketModel.sell()
+        () -> ticketModel.changeStatus(null)
     );
 
-    assertEquals("Status must be AVAILABLE.", result.getMessage());
+    assertEquals("Status cannot be null.", result.getMessage());
   }
 
-  @DisplayName("confirmSaleSuccess - Should return ticket with status=SOLD")
+  @DisplayName("changeStatusErrorCase2 - Should return error: Status already updated.")
   @Test
-  void confirmSaleSuccess() {
-    ticketModel.setStatus(TicketStatusEnum.PENDING);
-    ticketModel.confirmSale();
-
-    assertEquals(TicketStatusEnum.SOLD, ticketModel.getStatus());
-  }
-
-  @DisplayName("confirmSaleError - Should return error: Status must be PENDING.")
-  @Test
-  void confirmSaleError() {
+  void changeStatusErrorCase2() {
     ticketModel.setStatus(TicketStatusEnum.AVAILABLE);
     IllegalArgumentException result = assertThrows(
         IllegalArgumentException.class,
-        () -> ticketModel.confirmSale()
+        () -> ticketModel.changeStatus(TicketStatusEnum.AVAILABLE)
     );
 
-    assertEquals("Status must be PENDING.", result.getMessage());
-  }
-
-  @DisplayName("cancelSaleSuccess - Should return ticket with status=AVAILABLE")
-  @Test
-  void cancelSaleSuccess() {
-    ticketModel.setStatus(TicketStatusEnum.PENDING);
-    ticketModel.cancelSale();
-
-    assertEquals(TicketStatusEnum.AVAILABLE, ticketModel.getStatus());
-  }
-
-  @DisplayName("cancelSaleError - Should return error: Status must be PENDING.")
-  @Test
-  void cancelSaleError() {
-    ticketModel.setStatus(TicketStatusEnum.SOLD);
-    IllegalArgumentException result = assertThrows(
-        IllegalArgumentException.class,
-        () -> ticketModel.confirmSale()
-    );
-
-    assertEquals("Status must be PENDING.", result.getMessage());
-  }
-
-  @DisplayName("refundSuccess - Should return ticket with status=AVAILABLE")
-  @Test
-  void refundSuccess() {
-    ticketModel.setStatus(TicketStatusEnum.SOLD);
-    ticketModel.refund();
-
-    assertEquals(TicketStatusEnum.AVAILABLE, ticketModel.getStatus());
-  }
-
-  @DisplayName("refundErrorCase1 - Should return error: Status must be SOLD.")
-  @Test
-  void refundErrorCase1() {
-    ticketModel.setStatus(TicketStatusEnum.PENDING);
-    IllegalArgumentException result = assertThrows(
-        IllegalArgumentException.class,
-        () -> ticketModel.refund()
-    );
-
-    assertEquals("Status must be SOLD.", result.getMessage());
-  }
-
-  @DisplayName("refundErrorCase2 - Should return error: Event date has already passed, or is today.")
-  @Test
-  void refundErrorCase2() {
-    ticketModel.setStatus(TicketStatusEnum.SOLD);
-    ticketModel.setDate(Instant.now().minus(Duration.ofSeconds(1)));
-    IllegalArgumentException result = assertThrows(
-        IllegalArgumentException.class,
-        () -> ticketModel.refund()
-    );
-
-    assertEquals("Event date has already passed, or is today.", result.getMessage());
-  }
-
-  @DisplayName("refundErrorCase3 - Should return error: Deadline 7 day expired.")
-  @Test
-  void refundErrorCase3() {
-    ticketModel.setStatus(TicketStatusEnum.SOLD);
-    ticketModel.setUpdatedAt(Instant.now().minus(Duration.ofDays(8)));
-    IllegalArgumentException result = assertThrows(
-        IllegalArgumentException.class,
-        () -> ticketModel.refund()
-    );
-
-    assertEquals("Deadline 7 day expired.", result.getMessage());
-  }
-
-  @DisplayName("refundErrorCase4 - Should return error: Deadline 48 hours expired.")
-  @Test
-  void refundErrorCase4() {
-    ticketModel.setStatus(TicketStatusEnum.SOLD);
-    ticketModel.setDate(Instant.now().plus(Duration.ofDays(1)));
-    ticketModel.setUpdatedAt(Instant.now());
-    IllegalArgumentException result = assertThrows(
-        IllegalArgumentException.class,
-        () -> ticketModel.refund()
-    );
-
-    assertEquals("Deadline 48 hours expired.", result.getMessage());
+    assertEquals("Status already updated.", result.getMessage());
   }
 }
