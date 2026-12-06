@@ -18,7 +18,7 @@ public class CacheConfig {
       cacheManager.setCaffeine(
         Caffeine.newBuilder()
           .expireAfterWrite(5, TimeUnit.MINUTES)
-          .maximumSize(10)
+          .maximumSize(100)
     );
     return cacheManager;
   }
