@@ -143,12 +143,12 @@ A documentação detalhada dos contratos está disponível no Swagger.
 
 Esta seção documentará os resultados dos testes de estresse, os gargalos identificados e as refatorações realizadas para melhorar a consistência e o desempenho.
 
-### Decisões Arquiteturais (Otimização de Leitura)
+### Decisões Arquiteturais (Otimização de Leitura & Desacoplamento)
 
-- **Filtro e Limitação:** Restrição da busca para exibir apenas 5 ingressos disponíveis de forma aleatoria por vez, reduzindo o payload na rede e mitigando o risco de colisão (vários usuários tentando comprar o mesmo ingresso).
-- **Responsabilidade (Aleatoriedade na Aplicação):** Pega os IDs com status `AVAILABLE` e armazena em cache, aleatorizando com o Java para buscar apenas 5 registros aleatórios, aliviando operações do banco.
-- **Cache Local (Caffeine):** A consulta inicial carrega todos os objetos TicketModel disponíveis no cache em memória. O método da aplicação faz o shuffle e a limitação dos 5 registros diretamente em CPU/RAM, poupando chamadas de I/O de rede e queries repetitivas no banco de dados.
-- **Virtual Threads (Java 21):** Ativação no Spring Boot para gerenciar o alto enfileiramento de usuários sem esgotar o pool de conexões do servidor web.
+- **Desacoplamento de Domínio (SRP / DDD):** A responsabilidade de controle de limites de venda e estoque foi extraída do `TicketService` e migrada para o `OrderService`, utilizando a interface `CacheOfLimitOfSell`. O `TicketService` passou a focar estritamente na consulta e ciclo de vida do ingresso.
+- **Consulta Limitada e Cache `@Cacheable` (`allTickets`):** O endpoint de busca recupera um lote reduzido de ingressos disponíveis via JPA (`Limit.of(10)`) e mantém o resultado em memória no Caffeine Cache (`allTickets`), eliminando o overhead de embaralhamento de algoritmos na CPU.
+- **Invalidação de Cache (`@Caching`):** O método `changeStatus` aciona a invalidação simultânea do cache individual do ingresso e da lista global de ingressos disponíveis (`@CacheEvict`).
+- **Virtual Threads (Java 21):** Gerenciamento eficiente de requisições concorrentes sem bloqueio de I/O no servidor web.
 
 ### Comparativo de Carga (Teste de 5.000 VUs)
 
@@ -163,10 +163,10 @@ Esta seção documentará os resultados dos testes de estresse, os gargalos iden
 ![Teste Inicial](docs/evidences/reading_optimization_initial_test.png)
 </details>
 
-**Cenário Atual (Lote de 100 registros):**
-- **Rendimento (RPS):** ~20.095 requisições por segundo (aumento superior a 4.900% em relação ao cenário sem otimização).
-- **Latência p(95):** 109.15 milissegundos (mediana de 36.47ms).
-- **Impacto:** Redução drástica do consumo de CPU da aplicação, banco de dados aliviado, 2.6 GB de dados servidos e 0.00% de erros em mais de 1.6 milhão de chamadas.
+**Cenário Atual (Busca desacoplada com Cache `@Cacheable` em lote de 10 registros):**
+- **Rendimento (RPS):** ~16.233 requisições por segundo (aumento superior a 3.900% em relação ao cenário sem otimização).
+- **Latência p(95):** 166.18 milissegundos (mediana de 58.05 ms).
+- **Impacto:** Consumo de CPU da API reduzido para **0.19%**, MySQL praticamente ocioso em **0.75%**, e 0.00% de erros em 1.3 milhão de chamadas.
 
 <details>
   <summary>Ver print do teste final</summary>

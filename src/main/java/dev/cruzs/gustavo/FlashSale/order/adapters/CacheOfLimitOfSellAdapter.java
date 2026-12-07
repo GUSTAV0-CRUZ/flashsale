@@ -33,10 +33,12 @@ public class CacheOfLimitOfSellAdapter implements CacheOfLimitOfSell {
   public long calculateLimitOfSell(UUID ticketId, long limitBase) {
     logger.info("load count in db with ticketId={}", ticketId);
 
-    return limitBase - orderJpaRepository.countByTicketIdAndStatusIn(
+    long limitCurrent = orderJpaRepository.countByTicketIdAndStatusIn(
         ticketId,
         List.of(OrderStatusEnum.CONFIRMED, OrderStatusEnum.PENDING)
     );
+
+    return limitBase -  limitCurrent;
   }
 
   @Override
