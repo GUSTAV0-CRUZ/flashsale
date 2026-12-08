@@ -55,10 +55,7 @@ public class OrderService {
   }
 
   public OrderSellResponseDto sell(OrderSellDto orderSellDto) {
-    UUID testUUID = UUID.randomUUID();
-    logger.info("initial testUUID={}", testUUID);
     TicketModel ticket = ticketService.findByIdOrTicketNotFoundException(orderSellDto.ticketId());
-    logger.info("afeter=findByIdOrTicketNotFoundException, testUUID={}", testUUID);
 
     try {
       if (!cacheOfLimitOfSell.decrementLimitOfSell(ticket.getId(), ticket.getQuantity())) {
@@ -66,7 +63,6 @@ public class OrderService {
           ticketService.changeStatus(ticket.getId(), TicketStatusEnum.SOLD_OUT);
         throw new TicketSoldOut();
       }
-      logger.info("afeter=cache, testUUID={}", testUUID);
 
       OrderModel orderModel = OrderModel.create(
           orderSellDto.ticketId(),
@@ -75,7 +71,6 @@ public class OrderService {
           orderSellDto.email(),
           ticket.getPrice()
       );
-      logger.info("afeter=OrderModel.create, testUUID={}", testUUID);
       OrderModel orderModelUpdated = transactionTemplate.execute(
           status -> {
             orderJpaRepository.save(orderModel);
@@ -83,7 +78,6 @@ public class OrderService {
             return orderModel;
           }
       );
-      logger.info("afeter=transactional, testUUID={}", testUUID);
 
       QrCodeDto qrCodeDto = paymentService.processPayment(
           new ProcessPaymentDto(
@@ -97,14 +91,11 @@ public class OrderService {
               orderSellDto.installments()
           )
       );
-      logger.info("afeter=paymentService.processPayment, testUUID={}", testUUID);
 
       logger.info("Create order with id={} and status={}.", orderModelUpdated.getId(), orderModelUpdated.getStatus().getValue());
       return new OrderSellResponseDto(orderModelUpdated.getId(), qrCodeDto);
     } catch (RuntimeException error) {
-      logger.info("initial exception, testUUID={}", testUUID);
       cacheOfLimitOfSell.incrementLimitOfSell(ticket.getId(), ticket.getQuantity());
-      logger.info("afeter=incrementLimitOfSell, testUUID={}", testUUID);
 
       throw error;
     }
