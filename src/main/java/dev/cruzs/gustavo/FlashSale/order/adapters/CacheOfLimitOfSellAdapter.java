@@ -54,7 +54,6 @@ public class CacheOfLimitOfSellAdapter implements CacheOfLimitOfSell {
     );
 
     if (newLimit < 0) {
-      cacheOfLimitOfSell.asMap().computeIfPresent(ticketId, (key, val) -> val + 1);
       return false;
     }
 

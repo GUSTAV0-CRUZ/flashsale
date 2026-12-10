@@ -44,101 +44,101 @@ export default function () {
     //GET
     const urlGetFindAll = `${baseUrl}/tickets`;
     const resGet = http.get(urlGetFindAll);
-    // //
-    // getDuration.add(resGet.timings.duration);
-    // getReqs.add(1);
     //
-    // const getSuccess = check(resGet, {
-    //     'GET status is 200': (r) => r.status === 200,
-    // });
+    getDuration.add(resGet.timings.duration);
+    getReqs.add(1);
+
+    const getSuccess = check(resGet, {
+        'GET status is 200': (r) => r.status === 200,
+    });
+
+    getFailed.add(!getSuccess);
+
+    if (resGet.status !== 200) {
+        sleep(timeSleep);
+        return;
+    }
+
+    const body = resGet.json();
+
+    if (!Array.isArray(body) || body.length === 0) {
+        sleep(timeSleep);
+        return;
+    }
     //
-    // getFailed.add(!getSuccess);
+
+    //POST
+    const ticketId = body[0].id;
+
+    const payload = JSON.stringify(
+        {
+            cpfHolder: "917.927.680-60",
+            paymentType: "PIX",
+            email: "test@testuser.com",
+            token: "8f7665979a4a96f2e3ca6ab211b3da91",
+            paymentMethodId: "master",
+            installment: 3
+        }
+    );
+
+    const params = {
+        headers: {
+            'Content-Type': 'application/json',
+            'idempotency-key': crypto.randomUUID(),
+        },
+    };
+    const urlPostBuy = `${baseUrl}/tickets/${ticketId}/buy`;
+    const resPost = http.post(urlPostBuy, payload, params);
+
+    postDuration.add(resPost.timings.duration);
+    postReqs.add(1);
+
+    const postSuccess = check(resPost, {
+        'POST status is 2xx': (r) => r.status >= 200 && r.status < 300,
+    });
+
+    postFailed.add(!postSuccess);
     //
-    // if (resGet.status !== 200) {
-    //     sleep(timeSleep);
-    //     return;
-    // }
-    //
-    // const body = resGet.json();
-    //
-    // if (!Array.isArray(body) || body.length === 0) {
-    //     sleep(timeSleep);
-    //     return;
-    // }
-    // //
-    //
-    // //POST
-    // const ticketId = body[0].id;
-    //
-    // const payload = JSON.stringify(
-    //     {
-    //         cpfHolder: "917.927.680-60",
-    //         paymentType: "PIX",
-    //         email: "test@testuser.com",
-    //         token: "8f7665979a4a96f2e3ca6ab211b3da91",
-    //         paymentMethodId: "master",
-    //         installment: 3
-    //     }
-    // );
-    //
-    // const params = {
-    //     headers: {
-    //         'Content-Type': 'application/json',
-    //         'idempotency-key': crypto.randomUUID(),
-    //     },
-    // };
-    // const urlPostBuy = `${baseUrl}/tickets/${ticketId}/buy`;
-    // const resPost = http.post(urlPostBuy, payload, params);
-    //
-    // postDuration.add(resPost.timings.duration);
-    // postReqs.add(1);
-    //
-    // const postSuccess = check(resPost, {
-    //     'POST status is 2xx': (r) => r.status >= 200 && r.status < 300,
-    // });
-    //
-    // postFailed.add(!postSuccess);
-    // //
-    //
-    // if (resPost.status < 200 || resPost.status >= 300) {
-    //     sleep(timeSleep);
-    //     return;
-    // }
-    //
-    // const buyResponseBody = resPost.json();
-    // const orderId = buyResponseBody.orderId;
-    //
-    // if (!orderId) {
-    //     sleep(timeSleep);
-    //     return;
-    // }
-    //
-    // sleep(1);
-    //
-    // // POST web hook
-    // const urlWebhook = `${baseUrl}/order/webHook/payment?data.id=ORD1234`;
-    // // const urlWebhook = `http://localhost:8080/order/webHook/payment?data.id=ORD1234`;
-    // const action = Math.random() < 0.85 ? "order.processed" : "order.failed";
-    // // const action = "order.failed";
-    //
-    // const payloadWebhook = JSON.stringify({
-    //     data: {
-    //         external_reference: orderId
-    //     },
-    //     action
-    // });
-    //
-    // const resWebhook = http.post(urlWebhook, payloadWebhook, params);
-    //
-    // webhookDuration.add(resWebhook.timings.duration);
-    // webhookReqs.add(1);
-    //
-    // const webhookSuccess = check(resWebhook, {
-    //     'Webhook status is 200': (r) => r.status === 200,
-    // });
-    //
-    // webhookFailed.add(!webhookSuccess);
-    //
-    // sleep(timeSleep);
-    sleep(0.1);
+
+    if (resPost.status < 200 || resPost.status >= 300) {
+        sleep(timeSleep);
+        return;
+    }
+
+    const buyResponseBody = resPost.json();
+    const orderId = buyResponseBody.orderId;
+
+    if (!orderId) {
+        sleep(timeSleep);
+        return;
+    }
+
+    sleep(1);
+
+    // POST web hook
+    const urlWebhook = `${baseUrl}/order/webHook/payment?data.id=ORD1234`;
+    // const urlWebhook = `http://localhost:8080/order/webHook/payment?data.id=ORD1234`;
+    const action = Math.random() < 0.85 ? "order.processed" : "order.failed";
+    // const action = "order.failed";
+
+    const payloadWebhook = JSON.stringify({
+        data: {
+            external_reference: orderId
+        },
+        action
+    });
+
+    const resWebhook = http.post(urlWebhook, payloadWebhook, params);
+
+    webhookDuration.add(resWebhook.timings.duration);
+    webhookReqs.add(1);
+
+    const webhookSuccess = check(resWebhook, {
+        'Webhook status is 200': (r) => r.status === 200,
+    });
+
+    webhookFailed.add(!webhookSuccess);
+
+    sleep(timeSleep);
+    // sleep(0.1);
 }

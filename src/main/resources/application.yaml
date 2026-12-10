@@ -19,6 +19,7 @@ spring:
     password: flash_sale_PW
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: update
 #    show-sql: true
