@@ -15,7 +15,8 @@ const webhookFailed = new Rate('webhook_req_failed');
 const webhookReqs = new Counter('webhook_reqs');
 
 const baseUrl = "http://localhost:80";
-const timeSleep = 1;
+// const timeSleep = 1;
+const timeSleep = 0.1;
 
 export const options = {
     stages: [
@@ -140,5 +141,4 @@ export default function () {
     webhookFailed.add(!webhookSuccess);
 
     sleep(timeSleep);
-    // sleep(0.1);
 }

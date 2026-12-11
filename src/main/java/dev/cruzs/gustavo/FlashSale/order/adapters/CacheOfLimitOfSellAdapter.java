@@ -53,11 +53,7 @@ public class CacheOfLimitOfSellAdapter implements CacheOfLimitOfSell {
         }
     );
 
-    if (newLimit < 0) {
-      return false;
-    }
-
-    return true;
+    return newLimit >= 0;
   }
 
   @Override

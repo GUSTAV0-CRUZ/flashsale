@@ -141,16 +141,16 @@ A documentação detalhada dos contratos está disponível no Swagger.
 
 ## 📈 Evolução Arquitetural e Métricas de Carga
 
-Esta seção documentará os resultados dos testes de estresse, os gargalos identificados e as refatorações realizadas para melhorar a consistência e o desempenho.
+Esta seção documenta os resultados dos testes de estresse, os gargalos identificados e as refatorações realizadas para melhorar a consistência e o desempenho.
 
-### Decisões Arquiteturais (Otimização de Leitura & Desacoplamento)
+### 1. Decisões Arquiteturais (Otimização de Leitura & Desacoplamento)
 
 - **Desacoplamento de Domínio (SRP / DDD):** A responsabilidade de controle de limites de venda e estoque foi extraída do `TicketService` e migrada para o `OrderService`, utilizando a interface `CacheOfLimitOfSell`. O `TicketService` passou a focar estritamente na consulta e ciclo de vida do ingresso.
 - **Consulta Limitada e Cache `@Cacheable` (`allTickets`):** O endpoint de busca recupera um lote reduzido de ingressos disponíveis via JPA (`Limit.of(10)`) e mantém o resultado em memória no Caffeine Cache (`allTickets`), eliminando o overhead de embaralhamento de algoritmos na CPU.
 - **Invalidação de Cache (`@Caching`):** O método `changeStatus` aciona a invalidação simultânea do cache individual do ingresso e da lista global de ingressos disponíveis (`@CacheEvict`).
 - **Virtual Threads (Java 21):** Gerenciamento eficiente de requisições concorrentes sem bloqueio de I/O no servidor web.
 
-### Comparativo de Carga (Teste de 5.000 VUs)
+#### Comparativo de Carga — Leitura Isolada (Teste de 5.000 VUs)
 
 **Cenário Inicial (1.000 registros diretos do banco sem otimização):**
 - **Rendimento (RPS):** ~398 requisições por segundo.
@@ -174,7 +174,37 @@ Esta seção documentará os resultados dos testes de estresse, os gargalos iden
 ![Teste Atual](docs/evidences/reading_optimization_final_test.png)
 </details>
 
-👨‍💻 Autor
+---
+
+### 2. Decisões Arquiteturais (Otimização de Escrita & Tuning do HikariCP)
+
+- **Desativação do Open Session in View (`open-in-view: false`):** Libera a conexão do HikariCP imediatamente após as operações, evitando retenção durante chamadas externas e eliminando timeouts do pool.
+- **Controle Atômico em Memória (`CacheOfLimitOfSellAdapter`):** Decrementa o saldo disponível por `ticketId` via `asMap().compute` antes de abrir transações ou acionar o gateway de pagamento, barrando excedentes em nanossegundos com **Zero Overbooking**.
+- **Compensação Consistente (Rollback no Cache):** Em caso de falha (`RuntimeException`) após a reserva em memória, o `OrderService` restaura a unidade via `incrementLimitOfSell`, evitando perda de inventário.
+
+#### Comparativo de Carga — Fluxo Completo (Teste de 5.000 VUs)
+
+**Cenário Inicial (`open-in-view: true` — Pool de Conexões Esgotado):**
+- **Rendimento (RPS):** ~33.32 req/s na escrita (`POST /buy`) e ~4.204 req/s no fluxo total HTTP.
+- **Latência:** Média de 39.47s no `POST /buy` (`p(95)` de 1m00s) e 33.70s no webhook.
+- **Impacto:** Esgotamento do pool HikariCP por retenção de conexões, processando apenas 167 pedidos devido a timeouts.
+
+<details>
+  <summary>Ver print do teste inicial de escrita</summary>
+
+![Teste Inicial Escrita](docs/evidences/writing_optimization_initial_test.png)
+</details>
+
+**Cenário Atual (`open-in-view: false` + Controle Atômico em Cache):**
+- **Rendimento (RPS):** ~145.80 req/s na escrita (+330%) e ~14.529 req/s no fluxo total HTTP.
+- **Latência:** Média de 532.13ms no `POST /buy` (mediana de 165.11ms; redução de 98%) e 3.11s no webhook.
+- **Impacto:** **Zero Overbooking**, 0 erros no HikariCP e 1.171 pedidos concluídos (rejeição instantânea em memória do excesso).
+
+<details>
+  <summary>Ver print do teste final de escrita</summary>
+
+![Teste Atual Escrita](docs/evidences/writing_optimization_final_test.png)
+</details>
 
 ## 👨‍💻 Autor
 

@@ -125,8 +125,6 @@ public class OrderService {
     TicketModel ticket = ticketService.findByIdOrTicketNotFoundException(orderModel.getTicketId());
 
     cacheOfLimitOfSell.incrementLimitOfSell(orderModel.getTicketId(), ticket.getQuantity());
-    if (ticket.getStatus() == TicketStatusEnum.SOLD_OUT)
-      ticketService.changeStatus(ticket.getId(), TicketStatusEnum.AVAILABLE);
 
     OrderModel orderModelUpdated = transactionTemplate.execute(
         status -> {
@@ -144,6 +142,10 @@ public class OrderService {
             orderModelUpdated.getId(),
         orderModelUpdated.getEmailHolder()
     );
+
+    if (ticket.getStatus() == TicketStatusEnum.SOLD_OUT)
+      ticketService.changeStatus(ticket.getId(), TicketStatusEnum.AVAILABLE);
+
     logger.info("Update order with id={}. status={}.", id, orderModelUpdated.getStatus().getValue());
   }
 
